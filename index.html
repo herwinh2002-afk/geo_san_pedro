@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#073b37">
+    <meta name="description" content="Geovisor de información geográfica de San Pedro de los Milagros, Antioquia.">
+    <title>Geovisor | San Pedro de los Milagros</title>
+
+    <!-- Leaflet CSS -->
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        crossorigin=""
+    >
+
+    <!-- Leaflet Draw -->
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css"
+        crossorigin=""
+    >
+
+    <!-- Estilos propios -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+    <header class="app-header">
+        <div class="app-title-group">
+            <span class="app-icon" aria-hidden="true">⌖</span>
+            <div>
+                <h1>San Pedro de los Milagros</h1>
+                <p>Geovisor territorial · Antioquia, Colombia</p>
+            </div>
+        </div>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Activar modo oscuro" title="Activar modo oscuro"><span id="theme-toggle-icon" aria-hidden="true">☾</span><span id="theme-toggle-label">Oscuro</span></button>
+    </header>
+
+    <main class="workspace" id="workspace">
+        <aside id="sidebar" aria-label="Capas y herramientas del geovisor">
+            <div class="sidebar-inner">
+                <div class="sidebar-heading">
+                    <div><span class="sidebar-kicker">GEOVISOR</span><h2>Mapa y capas</h2></div>
+                    <div class="sidebar-heading-actions">
+                        <button id="guide-toggle" type="button" aria-label="Mostrar guía" aria-expanded="true" title="Mostrar guía">?</button>
+                        <button id="sidebar-toggle" type="button" aria-label="Ocultar barra" title="Ocultar barra">‹</button>
+                    </div>
+                </div>
+
+                <section class="sidebar-nav">
+                    <p class="section-help">Busca una dirección o coordenadas (latitud, longitud). También puedes volver al municipio o pedir permiso para usar tu ubicación.</p>
+                    <form class="map-search" id="coordinate-search" role="search">
+                        <input id="coordinate-input" type="search" placeholder="Coordenadas, municipio o dirección" aria-label="Buscar coordenadas, municipio o dirección" autocomplete="off">
+                        <button type="submit">Buscar</button>
+                    </form>
+                    <div id="search-results" class="search-results" role="listbox" aria-label="Resultados de búsqueda" hidden></div>
+                    <small class="search-attribution">Búsqueda geográfica: © OpenStreetMap contributors</small>
+                    <div class="header-actions">
+                        <button class="header-button" id="home-button" type="button" title="Volver a San Pedro">San Pedro</button>
+                        <button class="header-button" id="locate-button" type="button" title="Usar mi ubicación">Mi ubicación</button>
+                        <button class="header-button fullscreen-button" id="fullscreen-button" type="button" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+                    </div>
+                </section>
+
+                <section class="panel-section">
+                    <details class="sidebar-collapsible">
+                        <summary><span>Mapa base</span><span class="collapse-hint">Mostrar u ocultar fondos</span></summary>
+                        <p class="section-help">Elige el fondo del mapa. Solo puede haber un mapa base activo a la vez.</p>
+                        <div id="basemap-list" class="sidebar-list"></div>
+                    </details>
+                </section>
+
+                <section class="panel-section">
+                    <details class="sidebar-collapsible">
+                        <summary><span>Capas temáticas <span id="layer-count" class="section-count"></span></span><span class="collapse-hint">Mostrar u ocultar capas</span></summary>
+                        <p class="section-help">Marca la casilla para mostrar una capa sobre el mapa; desmárcala para ocultarla. Puedes combinar varias. Abre ⋮ junto a una capa y elige «Ver atributos» para consultar sus datos.</p>
+                        <div id="layer-list" class="sidebar-list"></div>
+                    </details>
+                </section>
+
+                <section class="panel-section attribute-section" aria-live="polite">
+                    <details id="attribute-details" class="sidebar-collapsible">
+                        <summary><span>Atributos de la capa</span><span class="collapse-hint">Mostrar u ocultar tabla</span></summary>
+                        <div id="attribute-table"><p class="hint">La tabla muestra una fila por elemento geográfico y una columna por dato (atributo). Para abrirla, pulsa ⋮ en una capa y selecciona «Ver atributos». Desliza la tabla horizontalmente para ver más campos.</p></div>
+                    </details>
+                </section>
+
+                <section class="panel-section tools-section">
+                    <details class="sidebar-collapsible">
+                    <summary class="tools-heading">
+                        <div><span class="tools-kicker">TRABAJA SOBRE EL MAPA</span><span class="tools-heading-title">Herramientas</span></div>
+                        <span class="tools-heading-icon" aria-hidden="true">✦</span>
+                    </summary>
+                    <p class="section-help">Acerca o aleja el mapa y vuelve al centro. Las herramientas de abajo permiten crear un mapa para imprimir, comparar imágenes, abrir Street View, dibujar y medir.</p>
+                    <div class="sidebar-zoom-controls" aria-label="Controles de zoom">
+                        <button id="zoom-in" type="button" aria-label="Acercar" title="Acercar"><span aria-hidden="true">＋</span><small>Acercar</small></button>
+                        <button id="zoom-out" type="button" aria-label="Alejar" title="Alejar"><span aria-hidden="true">−</span><small>Alejar</small></button>
+                        <button id="zoom-home" type="button" aria-label="Ver San Pedro" title="Ver San Pedro"><span aria-hidden="true">⌖</span><small>Centro</small></button>
+                    </div>
+                    <button class="analysis-tool print-map-button" id="create-map-button" type="button"><span class="analysis-tool-icon" aria-hidden="true">▤</span><span><strong>Crear mapa temático</strong><small>Encuadra las áreas de las capas activas · imprimir o guardar PDF</small></span></button>
+                    <button class="analysis-tool temporal-tool-button" id="tool-temporal" type="button" aria-pressed="false"><span class="analysis-tool-icon" aria-hidden="true">◷</span><span><strong>Comparar imágenes</strong><small>Desliza entre fechas satelitales o clasificaciones</small></span></button>
+                    <section id="temporal-panel" class="temporal-panel" aria-label="Comparación de imágenes satelitales" hidden>
+                        <header class="temporal-panel-header"><div><strong>Comparar imágenes</strong><small>Elige una imagen o fecha para cada lado.</small></div><button id="temporal-close" type="button" aria-label="Cerrar comparación">×</button></header>
+                        <div class="temporal-date-controls">
+                            <label><span>Imagen izquierda</span><select id="temporal-date-left"><option value="layer:Imagen clasificada · 2014">Clasificada · 2014</option><option value="layer:Imagen clasificada · 2020">Clasificada · 2020</option><option value="layer:Imagen clasificada · 2026">Clasificada · 2026</option></select></label>
+                            <label><span>Imagen derecha</span><select id="temporal-date-right"><option value="layer:Imagen clasificada · 2014">Clasificada · 2014</option><option value="layer:Imagen clasificada · 2020">Clasificada · 2020</option><option value="layer:Imagen clasificada · 2026" selected>Clasificada · 2026</option></select></label>
+                        </div>
+                        <button id="temporal-load" class="temporal-load" type="button">Actualizar comparación</button>
+                        <button id="temporal-center" class="temporal-center" type="button">Centrar divisor</button>
+                        <span id="temporal-status" role="status" aria-live="polite">Conectando con el archivo de imágenes históricas…</span>
+                        <button id="temporal-retry" class="temporal-retry" type="button" hidden>Reintentar carga de fechas</button>
+                    </section>
+                    <button class="analysis-tool street-view-tool" id="tool-street-view" type="button" aria-pressed="false"><span class="analysis-tool-icon" aria-hidden="true">↗</span><span><strong>Street View</strong><small>Haz clic en el mapa para actualizar el panorama</small></span></button>
+                    <p class="draw-tools-label">Dibuja, edita o mide</p>
+                    <div id="sidebar-draw-tools" class="analysis-tools-grid">
+                        <button class="analysis-tool" id="tool-point" type="button" aria-pressed="false"><span class="analysis-tool-icon point-icon" aria-hidden="true">●</span><span><strong>Punto</strong><small>Marcar un sitio</small></span></button>
+                        <button class="analysis-tool" id="tool-line" type="button" aria-pressed="false"><span class="analysis-tool-icon line-icon" aria-hidden="true">／</span><span><strong>Línea</strong><small>Medir distancia</small></span></button>
+                        <button class="analysis-tool" id="tool-polygon" type="button" aria-pressed="false"><span class="analysis-tool-icon polygon-icon" aria-hidden="true">⬡</span><span><strong>Polígono</strong><small>Medir superficie</small></span></button>
+                        <button class="analysis-tool" id="tool-edit" type="button" aria-pressed="false"><span class="analysis-tool-icon edit-icon" aria-hidden="true">✎</span><span><strong>Editar dibujos</strong><small>Mover o ajustar formas</small></span></button>
+                        <button class="analysis-tool" id="tool-delete" type="button" aria-pressed="false"><span class="analysis-tool-icon delete-icon" aria-hidden="true">⌫</span><span><strong>Borrar dibujos</strong><small>Seleccionar elementos</small></span></button>
+                    </div>
+                    <div id="sidebar-measurements"></div>
+                    <div id="sidebar-scale"></div>
+                    </details>
+                </section>
+                <div id="sidebar-coordinates" class="sidebar-coordinates"></div>
+                <div id="sidebar-status" class="sidebar-status" role="status" aria-live="polite"></div>
+            </div>
+        </aside>
+        <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Cambiar el ancho del panel lateral" aria-valuemin="240" aria-valuemax="600" aria-valuenow="350" tabindex="0" title="Arrastra para cambiar el ancho del panel"></div>
+        <button id="sidebar-reopen" class="sidebar-reopen" type="button" aria-label="Mostrar capas y herramientas" title="Mostrar panel">›</button>
+        <div id="map" aria-label="Mapa interactivo de San Pedro de los Milagros, Antioquia">
+            <section id="print-map-layout" class="print-map-layout" aria-label="Composición para imprimir" hidden>
+                <header class="print-map-heading"><span>GEOVISOR TERRITORIAL · ANTIOQUIA</span><h1>San Pedro de los Milagros</h1><p id="print-map-subtitle">Mapa temático</p></header>
+                <aside class="print-map-legend"><h2>Convenciones temáticas</h2><div id="print-map-legend-items"></div></aside>
+                <aside class="print-cartographic-legend"><h2>Convenciones cartográficas</h2><div id="print-cartographic-legend-items"><div class="print-legend-item"><i class="print-grid-sample"></i><span>Grilla WGS 84 · intervalo <b id="print-grid-interval"></b></span></div><div class="print-legend-item"><i class="print-view-sample"></i><span>Área encuadrada en mapa de ubicación</span></div><div class="print-legend-item"><i class="print-scale-sample"></i><span>Escala gráfica métrica (m/km)</span></div><div class="print-legend-item"><i class="print-north-sample">↑</i><span>Norte</span></div><div class="print-legend-item"><i class="print-base-sample"></i><span>Mapa de ubicación: CARTO / OpenStreetMap</span></div></div></aside>
+                <section class="print-overview-section"><h2>Mapa de ubicación</h2><div id="print-overview-map" aria-label="Mapa de ubicación de la vista actual"></div><p>San Pedro de los Milagros · Antioquia</p></section>
+                <section class="print-crs-info"><h2>Sistema de coordenadas</h2><p>WGS 84 · coordenadas geográficas</p><p>Latitud / longitud · EPSG:4326</p><small>La grilla y sus rótulos se expresan en WGS 84. Escala recomendada en la plantilla: 1:10.000–1:50.000 (referencia 1:25.000).</small></section>
+                <footer class="print-map-footer"><dl id="print-map-details"></dl><p>Cartografía: Geovisor de San Pedro de los Milagros.</p><p>Diseño adaptado de la Plantilla Carta Horizontal del Departamento Administrativo de Planeación, Alcaldía de Medellín.</p></footer>
+                <div class="print-north-arrow" aria-label="Norte">N<span>↑</span></div>
+            </section>
+            <div id="temporal-swipe-ui" class="temporal-swipe-ui" hidden>
+                <span id="temporal-label-left" class="temporal-label temporal-label-left"></span>
+                <span id="temporal-label-right" class="temporal-label temporal-label-right"></span>
+                <div class="temporal-divider"><button id="temporal-handle" type="button" role="slider" tabindex="0" aria-label="Deslizador para comparar las imágenes satelitales" aria-valuemin="5" aria-valuemax="95" aria-valuenow="50"><span aria-hidden="true">↔</span></button></div>
+            </div>
+            <section id="street-view-panel" class="street-view-panel" aria-label="Panel de Google Street View" hidden>
+                <header class="street-view-header"><strong>Street View</strong><div><button id="street-view-center" type="button">Volver al centro</button><button id="street-view-close" type="button" aria-label="Cerrar Street View" title="Cerrar">×</button></div></header>
+                <p id="street-view-status" role="status" aria-live="polite">Haz clic en el mapa para elegir una ubicación.</p>
+                <iframe id="street-view-frame" title="Panorámica interactiva de Google Street View" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade" hidden></iframe>
+                <small class="street-view-note">La URL clásica no está documentada como una API vigente. Google puede bloquear la inserción o no tener panoramas disponibles en el punto elegido.</small>
+            </section>
+        </div>
+        <div class="welcome-overlay" id="welcome-guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" tabindex="-1">
+            <section class="welcome-guide">
+                <div class="welcome-title-row">
+                    <div class="welcome-brand"><span class="welcome-mark" aria-hidden="true">⌖</span><div><span class="welcome-eyebrow">GEOVISOR TERRITORIAL · ANTIOQUIA</span><h2 id="guide-title">Explora San Pedro de los Milagros</h2></div></div>
+                    <button id="guide-close" type="button" aria-label="Cerrar bienvenida" title="Cerrar bienvenida">×</button>
+                </div>
+                <p class="welcome-intro">Te acompañamos por el geovisor señalando cada zona y explicando para qué sirve. Puedes avanzar a tu ritmo y omitir el recorrido cuando quieras.</p>
+                <div class="welcome-footer"><button id="guide-skip" class="guide-skip" type="button">Omitir explicación</button><button id="guide-start" class="welcome-start" type="button">Iniciar recorrido <span aria-hidden="true">→</span></button></div>
+            </section>
+        </div>
+        <section class="guided-tour" id="guided-tour" aria-label="Recorrido guiado" aria-live="polite" hidden>
+            <div class="tour-spotlight" id="tour-spotlight" aria-hidden="true"></div>
+            <article class="tour-card" id="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+                <div class="tour-card-top"><span id="tour-progress"></span><button id="tour-skip" type="button">Omitir recorrido <span aria-hidden="true">×</span></button></div>
+                <h2 id="tour-title"></h2><p id="tour-description"></p>
+                <div class="tour-card-actions"><button id="tour-back" type="button">Anterior</button><button id="tour-next" class="welcome-start" type="button">Siguiente <span aria-hidden="true">→</span></button></div>
+            </article>
+        </section>
+    </main>
+
+    <!-- Leaflet -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+    <!-- Leaflet Draw -->
+    <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js" crossorigin=""></script>
+
+    <!-- Librería para cargar Shapefiles ZIP -->
+    <script src="https://unpkg.com/shpjs@6.2.0/dist/shp.js"></script>
+
+    <!-- Leaflet Shapefile -->
+    <script src="https://calvinmetcalf.github.io/leaflet.shapefile/leaflet.shpfile.js"></script>
+
+    <!-- GeoRaster -->
+    <script src="https://unpkg.com/georaster@1.6.0/dist/georaster.browser.bundle.min.js"></script>
+
+    <!-- GeoRaster para Leaflet -->
+    <script src="https://unpkg.com/georaster-layer-for-leaflet@3.10.0/dist/georaster-layer-for-leaflet.min.js"></script>
+
+    <script>
+        (function () {
+            var botonTema = document.getElementById('theme-toggle');
+            var temaGuardado = null;
+            try { temaGuardado = localStorage.getItem('geovisor-san-pedro-theme'); } catch (error) {}
+            var tema = temaGuardado === 'dark' || temaGuardado === 'light'
+                ? temaGuardado
+                : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+            function aplicarTema(valor, guardar) {
+                var oscuro = valor === 'dark';
+                document.documentElement.setAttribute('data-theme', oscuro ? 'dark' : 'light');
+                botonTema.setAttribute('aria-pressed', String(oscuro));
+                botonTema.setAttribute('aria-label', oscuro ? 'Activar modo claro' : 'Activar modo oscuro');
+                botonTema.title = oscuro ? 'Activar modo claro' : 'Activar modo oscuro';
+                document.getElementById('theme-toggle-icon').textContent = oscuro ? '☀' : '☾';
+                document.getElementById('theme-toggle-label').textContent = oscuro ? 'Claro' : 'Oscuro';
+                document.querySelector('meta[name="theme-color"]').content = oscuro ? '#202a28' : '#073b37';
+                if (guardar) {
+                    try { localStorage.setItem('geovisor-san-pedro-theme', oscuro ? 'dark' : 'light'); } catch (error) {}
+                }
+            }
+
+            aplicarTema(tema, false);
+            botonTema.addEventListener('click', function () {
+                aplicarTema(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
+            });
+        })();
+    </script>
+
+    <!-- JavaScript del geovisor -->
+    <script src="scripts.js"></script>
+
+</body>
+
+</html>
